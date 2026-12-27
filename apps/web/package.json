@@ -1,0 +1,42 @@
+{
+  "name": "@hurriyet/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@hurriyet/core": "*",
+    "@tiptap/extension-highlight": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-subscript": "^3.35.3",
+    "@tiptap/extension-superscript": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extension-text-align": "^3.35.3",
+    "@tiptap/extension-text-style": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/markdown": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "docx": "^9.19.0",
+    "fflate": "^0.8.4",
+    "idb": "^8.0.4",
+    "mammoth": "^1.13.1",
+    "marked": "^17.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.0.0",
+    "vite": "^8.4.5"
+  }
+}

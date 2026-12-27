@@ -1,0 +1,40 @@
+[package]
+name = "hurriyet"
+version = "0.3.1"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+description = "Mukavva: yerel yazı uygulaması"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = "0.4"
+crc32fast = "1"
+env_logger = "0.11"
+gpui = { package = "gpui-pre", version = "=0.3.12" }
+gpui-component = "=0.10.0"
+gpui-kit-assets = "=0.10.0"
+gpui-markdown-editor = { path = "vendor/gpui-markdown-editor" }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["font-kit", "runtime_shaders", "x11", "wayland"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+pulldown-cmark = { version = "0.13", default-features = false }
+rquickjs = "0.15"
+rusqlite = { version = "0.44", features = ["bundled", "serde_json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSSpellChecker"] }
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-text = "0.3"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSBundle", "NSDate", "NSRange", "NSString"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+strip = true
+lto = "thin"

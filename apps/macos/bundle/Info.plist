@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Mukavva</string>
+  <key>CFBundleDisplayName</key><string>Mukavva</string>
+  <key>CFBundleIdentifier</key><string>com.batikankutluer.hurriyetarastirmalari</string>
+  <key>CFBundleExecutable</key><string>hurriyet</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>__VERSION__</string>
+  <key>CFBundleVersion</key><string>__VERSION__</string>
+  <key>CFBundleDevelopmentRegion</key><string>tr</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleLocalizations</key><array><string>tr</string></array>
+  <key>SUFeedURL</key><string>https://github.com/batikankutluer/mukavva/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>87Oh6brTbOzwxbjMsf1MmbM/77QtCnxWC3FGEZXqdI8=</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUAutomaticallyUpdate</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>14400</integer>
+</dict>
+</plist>

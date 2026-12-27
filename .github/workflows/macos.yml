@@ -1,0 +1,58 @@
+name: macOS
+
+# macOS runners are expensive, so this only runs when the app can change.
+on:
+  pull_request:
+    paths:
+      - apps/macos/**
+      - packages/core/**
+      - .github/workflows/macos.yml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/macos
+      - run: npm ci
+      - run: npm run build:macos-core
+      - run: cargo fmt --check
+        working-directory: apps/macos
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        working-directory: apps/macos
+      - run: cargo test --locked
+        working-directory: apps/macos
+      - run: apps/macos/bundle/build.sh
+      - name: Check that the app starts and creates its database
+        run: |
+          export HURRIYET_DATA_DIR="$RUNNER_TEMP/data"
+          apps/macos/target/Mukavva.app/Contents/MacOS/hurriyet &
+          app=$!
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/app.png" || true
+          kill -0 "$app"
+          test "$(sqlite3 "$HURRIYET_DATA_DIR/library.db" 'SELECT count(*) FROM documents')" = 1
+          kill "$app"
+      - name: Check that an installed app updates itself
+        run: apps/macos/bundle/test-update.sh
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mukavva-macos-arm64
+          path: |
+            apps/macos/target/Mukavva-macos-arm64.zip
+            ${{ runner.temp }}/app.png

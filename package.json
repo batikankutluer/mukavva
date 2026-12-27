@@ -1,0 +1,27 @@
+{
+  "name": "hurriyetarastirmalari",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "0.3.1",
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @hurriyet/web --",
+    "dev:macos": "node scripts/dev-macos.ts",
+    "build": "npm run typecheck && npm run build -w @hurriyet/web",
+    "build:macos-core": "vite build -c apps/macos/core/vite.config.ts",
+    "typecheck": "tsc -p packages/core && tsc -p tsconfig.tools.json",
+    "lint": "oxlint",
+    "lint:apa": "node scripts/lint-apa.ts",
+    "test": "node --test packages/core/tests/*.test.ts apps/web/tests/*.test.ts",
+    "preview": "npm run preview -w @hurriyet/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2"
+  }
+}
