@@ -75,6 +75,7 @@ function onChange(core: boolean) {
 
 mkdirSync(env.HURRIYET_DATA_DIR, { recursive: true });
 watch(join(macos, 'src'), { recursive: true }, () => onChange(false));
+watch(join(macos, 'bundle/releases'), () => onChange(false));
 watch(join(macos, 'vendor'), { recursive: true }, () => onChange(false));
 watch(macos, (_, file) => {
   if (file === 'Cargo.toml' || file === 'Cargo.lock') onChange(false);

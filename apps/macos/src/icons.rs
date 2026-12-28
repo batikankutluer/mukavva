@@ -14,6 +14,7 @@ gpui_kit_assets::icon_assets!(
         ClipboardType,
         Copy,
         ArrowLeft,
+        Github,
         Globe,
         House,
         GraduationCap,

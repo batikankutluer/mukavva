@@ -21,7 +21,6 @@ use hurriyet::document::{DEFAULT_TITLE, Document};
 
 use crate::app::{NewDocument, OpenFile, OpenSettings, TOP_HEIGHT, Writer};
 use crate::app::{controls_width, document_menu};
-use crate::flight::mark;
 use crate::icons::{WORDMARK, WORDMARK_RATIO};
 use crate::settings_view::SettingsView;
 use crate::{look, page};
@@ -44,10 +43,11 @@ impl Writer {
         top: Div,
         content: Div,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Div {
         div()
             .relative()
             .size_full()
+            .bg(cx.theme().background)
             .flex()
             .flex_col()
             .child(top)
@@ -58,22 +58,16 @@ impl Writer {
                         .max_w(width + MARGIN * 2.)
                         .mx_auto()
                         .px(MARGIN)
-                        .pt_6()
+                        .pt_5()
                         .pb(px(80.)),
                 ),
             )
             .children(self.render_notice(cx))
-            .with_animation(
-                id,
-                Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()),
-                |page, shown| page.opacity(shown),
-            )
-            .into_any_element()
     }
 
     /// The top row of a page that leads back to another.
     fn render_way_back(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        top_row(window)
+        top_row(window, cx)
             .child(
                 Button::new("back")
                     .ghost()
@@ -94,14 +88,20 @@ impl Writer {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let top = self.render_way_back(window, cx);
-        let content = div().child(heading("Ayarlar").pb_6()).child(view);
+        let content = div().child(heading("Ayarlar").pb_4()).child(view);
         self.render_page("settings-page", SETTINGS_WIDTH, top, content, cx)
+            .with_animation(
+                "settings-page",
+                Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()),
+                |page, shown| page.opacity(shown),
+            )
+            .into_any_element()
     }
 
     pub fn render_home(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         const LOGO: Pixels = px(17.);
         let searching = self.found.is_some();
-        let top = top_row(window)
+        let top = top_row(window, cx)
             .child(
                 svg()
                     .path(WORDMARK)
@@ -128,7 +128,7 @@ impl Writer {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .pb_6()
+            .pb_4()
             .child(heading("Yazılar").flex_1())
             .child(
                 div()
@@ -176,14 +176,10 @@ impl Writer {
             );
 
         // The one that was open last is offered first.
-        let first = match &self.flight {
-            Some(flight) => &flight.featured,
-            None => &self.document.id,
-        };
         let last = self
             .documents
             .iter()
-            .find(|document| document.id == *first && !searching);
+            .find(|document| document.id == self.home_first && !searching);
         let room = window.viewport_size().width.min(HOME_WIDTH + MARGIN * 2.) - MARGIN * 2.;
         let columns = ((room + GAP) / (CARD_WIDTH + GAP)).floor().clamp(1., 4.) as u16;
         let cards: Vec<_> = self
@@ -216,20 +212,15 @@ impl Writer {
             })
             .children(self.render_trash(cx).map(|trash| trash.mt_6().mx(px(-12.))));
         self.render_page("home-page", HOME_WIDTH, top, content, cx)
+            .into_any_element()
     }
 
     /// The cover of a document, or the beginning of its text on paper.
     /// Its corners follow those of the card, which cannot cut them.
     fn render_picture(&self, document: &Document, corners: Corners<Pixels>, cx: &App) -> Div {
         let cover = self.card_picture(&document.id);
-        let id = document.id.clone();
-        let picture =
-            div()
-                .relative()
-                .overflow_hidden()
-                .child(mark(&self.places, move |places, bounds| {
-                    places.cards.insert(id, bounds);
-                }));
+        let picture = div().relative().overflow_hidden();
+
         match cover {
             Some(path) => {
                 let mut image = img(path)
@@ -430,13 +421,17 @@ fn refined(corners: Corners<Pixels>) -> CornersRefinement<AbsoluteLength> {
     }
 }
 
-fn top_row(window: &Window) -> Div {
+/// Set apart from the page, which scrolls below it.
+fn top_row(window: &Window, cx: &App) -> Div {
     div()
         .flex()
         .flex_shrink_0()
         .items_center()
         .gap_1()
         .h(TOP_HEIGHT)
+        .bg(cx.theme().sidebar)
+        .border_b_1()
+        .border_color(cx.theme().border)
         .pl(controls_width(window))
         .pr_2()
 }

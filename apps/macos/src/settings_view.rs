@@ -14,6 +14,7 @@ use gpui_kit_assets::IconName;
 
 use crate::app::{ExportBackup, ImportBackup, Writer, time};
 use crate::icons::{WORDMARK, WORDMARK_RATIO};
+use crate::news::RELEASES;
 use crate::updater::Updater;
 
 pub struct SettingsView {
@@ -219,7 +220,9 @@ impl SettingsView {
                 .label("Gör")
                 .on_click(move |_, window, cx| {
                     writer
-                        .update(cx, |writer, cx| writer.open_news(window, cx))
+                        .update(cx, |writer, cx| {
+                            writer.open_news(RELEASES.len(), window, cx)
+                        })
                         .ok();
                 })
                 .into_any_element(),

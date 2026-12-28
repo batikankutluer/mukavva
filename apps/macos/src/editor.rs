@@ -145,8 +145,6 @@ pub trait TextEditor {
     /// Scrolls to the first place that contains `text` and marks it.
     fn reveal(&self, text: &str, cx: &mut App);
     fn run(&self, command: EditorCommand, window: &mut Window, cx: &mut App);
-    /// How far the text is scrolled.
-    fn scrolled(&self, cx: &App) -> Pixels;
     /// Loads `text` for [`reader`](Self::reader); the text being edited is not
     /// touched.
     fn read(&self, text: &str, cx: &mut App);
@@ -462,10 +460,6 @@ impl TextEditor for GpuiMarkdownEditor {
         };
         self.editor
             .update(cx, |editor, cx| editor.command(command, window, cx));
-    }
-
-    fn scrolled(&self, cx: &App) -> Pixels {
-        self.editor.read(cx).scroll_extent().0
     }
 
     fn read(&self, text: &str, cx: &mut App) {

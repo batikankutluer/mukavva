@@ -29,6 +29,8 @@ fn darken(cx: &mut App) {
         colors.sidebar = color(PANEL);
         colors.popover = color(FLOATING);
         colors.border = color(PRESSED);
+        // What is behind a dialog almost disappears.
+        colors.overlay = gpui::black().opacity(0.72);
         colors.input = color(PRESSED);
         colors.muted = color(RAISED);
         colors.accent = color(PRESSED);

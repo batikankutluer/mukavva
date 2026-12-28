@@ -13,6 +13,10 @@ notes="$bundle/releases/$version.md"
 picture="$bundle/releases/$version.png"
 test -f "$notes" && test -f "$picture"
 grep -q "<sparkle:version>$version</sparkle:version>" "$1/appcast.xml"
+if grep -q "\"$version\": \"Hazırlanıyor\"" "$bundle/../src/news.rs"; then
+  echo "Set the date of $version in src/news.rs first" >&2
+  exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$1/$name" "$1/appcast.xml" "$work/"

@@ -2,7 +2,6 @@ mod app;
 mod citation;
 mod docx;
 mod editor;
-mod flight;
 mod home;
 mod icons;
 #[cfg(target_os = "macos")]

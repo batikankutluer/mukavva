@@ -1,6 +1,5 @@
 //! The main window: documents on the left, the open document on the right.
 
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -42,10 +41,9 @@ use crate::citation::{Chosen, CitationView};
 use crate::editor::{
     Change, EditorCommand, Format, GpuiMarkdownEditor, Look, LookChange, TextEditor, markdown_of,
 };
-use crate::flight::{Flight, Places, mark};
 use crate::icons::{WORDMARK, WORDMARK_RATIO};
 use crate::look;
-use crate::news::NewsView;
+use crate::news::{NewsView, newer_than};
 use crate::page;
 use crate::settings::Settings;
 use crate::settings_view::SettingsView;
@@ -230,8 +228,14 @@ pub struct Writer {
     near_top: bool,
     trash_open: bool,
     screen: Screen,
-    pub places: Rc<RefCell<Places>>,
-    pub flight: Option<Flight>,
+    /// What is new, in front of the screen.
+    news: Option<Entity<NewsView>>,
+    /// How much of the home page covers the document.
+    home_slide: Slide,
+    /// Whether the last frame was a document or the home page.
+    drawn: Option<bool>,
+    /// The document that the home page offers first.
+    pub home_first: String,
     preview: Option<Preview>,
     /// Ids of the documents in the tabs, always with the open one.
     tabs: Vec<String>,
@@ -703,14 +707,17 @@ impl Writer {
             let used = writer.documents.iter().any(used);
             let version = env!("CARGO_PKG_VERSION");
             // To someone new nothing is new.
-            let updated = writer.services.settings.is_updated_to(version);
+            let before = writer.services.settings.update_to(version).filter(|_| used);
             // The variable is for working on what is shown then.
-            if updated && used || std::env::var_os("HURRIYET_SHOW_NEWS").is_some() {
+            let forced = std::env::var_os("HURRIYET_SHOW_NEWS").map(|_| String::new());
+            if let Some(before) = before.or(forced) {
                 // The window can show it once it is built.
                 let this = cx.weak_entity();
                 window.defer(cx, move |window, cx| {
-                    this.update(cx, |writer, cx| writer.open_news(window, cx))
-                        .ok();
+                    this.update(cx, |writer, cx| {
+                        writer.open_news(newer_than(&before), window, cx);
+                    })
+                    .ok();
                 });
             }
             if used {
@@ -861,8 +868,10 @@ impl Writer {
             near_top: false,
             trash_open: false,
             screen: Screen::Writing,
-            places: Rc::default(),
-            flight: None,
+            news: None,
+            home_slide: Slide::new(false).lasting(Duration::from_millis(200)),
+            drawn: None,
+            home_first: String::new(),
             preview: None,
             tabs,
             open_beside: false,
@@ -1265,6 +1274,7 @@ impl Writer {
 
     fn show(&mut self, document: Document, window: &mut Window, cx: &mut Context<Self>) {
         self.save_task = Task::ready(());
+        self.news = None;
         self.screen = Screen::Writing;
         self.preview = None;
         self.state = SaveState::Saved;
@@ -1510,6 +1520,7 @@ impl Writer {
     }
 
     fn show_preview(&mut self, preview: Preview, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
         self.preview = Some(preview);
         self.load_preview(cx);
         // The hidden editor must not receive keys.
@@ -1528,42 +1539,33 @@ impl Writer {
 
     /// Shows a document of the home page, which can be the open one.
     pub fn visit(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let from_home = matches!(self.screen, Screen::Home);
-        let featured = self.document.id.clone();
-        let picture = self.card_picture(id);
         self.search
             .update(cx, |input, cx| input.set_value("", window, cx));
         if self.document.id == id {
+            self.preview = None;
+            self.panel = Panel::None;
             self.screen = Screen::Writing;
             self.editor.focus(window, cx);
+            cx.notify();
         } else {
             self.open_beside = true;
             self.open_document(id, window, cx);
         }
-        if from_home && self.is_writing() && self.document.id == id {
-            self.flight = Some(Flight::new(id.into(), true, picture, featured));
-        }
-        cx.notify();
     }
 
     fn go_home(&mut self, _: &GoHome, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
         // What cannot be saved stays in sight.
         if self.is_writing() && !self.leave(cx) {
             return;
         }
-        // Only the paper turns into the card.
-        self.flight = (self.is_writing() && self.preview.is_none()).then(|| {
-            let id = self.document.id.clone();
-            Flight::new(id.clone(), false, self.card_picture(&id), id)
-        });
-        self.preview = None;
-        self.panel = Panel::None;
         self.screen = Screen::Home;
         self.focus.focus(window, cx);
         self.refresh(cx);
     }
 
     pub fn close_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
         let Screen::Settings { back, .. } = &self.screen else {
             return;
         };
@@ -1575,20 +1577,31 @@ impl Writer {
     }
 
     /// Shows what is new in front of everything.
-    pub fn open_news(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.new(|_| NewsView);
-        window.open_dialog(cx, move |dialog, window, _| {
-            let height = (window.viewport_size().height * 0.86).min(px(640.));
-            dialog
-                .w(NewsView::WIDTH)
-                .p_0()
-                .rounded(px(22.))
-                .margin_top((window.viewport_size().height - height) / 2.)
-                .child(view.clone())
-        });
+    pub fn open_news(&mut self, shown: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let writer = cx.weak_entity();
+        self.news = Some(cx.new(|_| NewsView::new(shown, writer)));
+        // Typing must not change the text behind it.
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    /// Closes the picture of the news, or else the news.
+    fn dismiss_news(&mut self, cx: &mut Context<Self>) {
+        if let Some(news) = &self.news {
+            news.update(cx, |news, cx| news.close(cx));
+        }
+    }
+
+    pub fn news_closed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
+        if self.is_writing() && self.preview.is_none() && self.focus.is_focused(window) {
+            self.editor.focus(window, cx);
+        }
+        cx.notify();
     }
 
     fn close_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
         self.preview = None;
         self.editor.focus(window, cx);
         cx.notify();
@@ -1645,6 +1658,7 @@ impl Writer {
     }
 
     pub fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
+        self.news = None;
         if matches!(self.screen, Screen::Settings { .. }) {
             return;
         }
@@ -2194,6 +2208,11 @@ impl Writer {
     /// Typing hides what the pointer brought up.
     fn key_pressed(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let modifiers = event.keystroke.modifiers;
+        if event.keystroke.key == "escape" && self.news.is_some() {
+            self.dismiss_news(cx);
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "escape" && self.is_on_page() {
             self.close_page(window, cx);
             cx.stop_propagation();
@@ -2508,6 +2527,95 @@ impl Writer {
             tabs.push(render(id));
         }
         tabs
+    }
+
+    /// Starts the way between a document and the home page, and moves it on.
+    fn step_home(&mut self, window: &Window) {
+        let drawn = match self.screen {
+            Screen::Writing => Some(false),
+            Screen::Home => Some(true),
+            Screen::Settings { .. } => None,
+        };
+        if drawn.is_some() && self.drawn.is_some() && drawn != self.drawn {
+            self.home_slide.start();
+        }
+        self.drawn = drawn;
+        let home = drawn == Some(true);
+        self.home_slide.step(home, window);
+        if home {
+            self.home_first.clone_from(&self.document.id);
+            if self.home_slide.shown >= 1. {
+                self.preview = None;
+                self.panel = Panel::None;
+            }
+        }
+    }
+
+    /// The open document with the list and the tools.
+    fn render_writing(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let content = match &self.preview {
+            Some(Preview::Version(version)) => self.render_preview(version, cx),
+            Some(Preview::Article) => self.editor.reader(),
+            None => div()
+                .relative()
+                .size_full()
+                .child(self.render_text(cx))
+                .into_any_element(),
+        };
+        div()
+            .size_full()
+            .flex()
+            .bg(match self.preview {
+                Some(_) => cx.theme().background,
+                None => look::desk(cx),
+            })
+            .when(self.sidebar_slide.shown > 0., |row| {
+                row.child(
+                    div()
+                        .relative()
+                        .h_full()
+                        .w(SIDEBAR_WIDTH * self.sidebar_slide.shown)
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .right_0()
+                                .h_full()
+                                .child(self.render_sidebar(window, cx)),
+                        ),
+                )
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .child(self.render_header(window, cx))
+                    .when(self.preview.is_none(), |column| {
+                        column.child(self.render_toolbar(cx))
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .min_h_0()
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    .child(content)
+                                    .children(self.render_notice(cx)),
+                            )
+                            .children(self.render_panel(cx)),
+                    ),
+            )
+            .into_any_element()
     }
 
     fn render_header(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -3326,45 +3434,27 @@ impl Render for Writer {
         let settings = &self.services.settings;
         self.sidebar_slide.step(settings.sidebar, window);
         self.outline_slide.step(settings.outline, window);
-        if self
-            .flight
-            .as_mut()
-            .is_some_and(|flight| !flight.step(window))
-        {
-            self.flight = None;
-        }
-        let page = match &self.screen {
-            Screen::Writing => None,
-            Screen::Home => Some(self.render_home(window, cx)),
-            Screen::Settings { view, .. } => Some(self.render_settings(view.clone(), window, cx)),
+        self.step_home(window);
+        let home = self.home_slide.shown;
+        let writing = self.is_writing();
+        // The screen that is left lies on the other one and fades away.
+        let leaving = match &self.screen {
+            Screen::Writing if home > 0. => Some((self.render_home(window, cx), home)),
+            Screen::Home if home < 1. => Some((self.render_writing(window, cx), 1. - home)),
+            _ => None,
         };
-        let writing = page.is_none();
-        // The home page fades away behind the document that leaves it.
-        let left = self
-            .flight
-            .as_ref()
-            .filter(|flight| writing && flight.leaving() > 0.)
-            .map(|flight| flight.leaving())
-            .map(|visible| {
-                div()
-                    .absolute()
-                    .inset_0()
-                    .opacity(visible)
-                    .child(self.render_home(window, cx))
-            });
-        let arriving = self.flight.as_ref().map_or(1., Flight::arriving);
-        let flying = self.flight.as_ref().and_then(|flight| {
-            let top = (page::SHEET_GAP - self.editor.scrolled(cx)).max(px(0.));
-            flight.render(&self.places.borrow(), page::SHEET_WIDTH, top)
+        let leaving = leaving.map(|(screen, visible)| {
+            div()
+                .absolute()
+                .inset_0()
+                .opacity(visible)
+                .child(screen)
+                .child(div().absolute().inset_0().occlude())
         });
-        let content = match &self.preview {
-            Some(Preview::Version(version)) => self.render_preview(version, cx),
-            Some(Preview::Article) => self.editor.reader(),
-            None => div()
-                .relative()
-                .size_full()
-                .child(self.render_text(cx))
-                .into_any_element(),
+        let screen = match &self.screen {
+            Screen::Writing => self.render_writing(window, cx),
+            Screen::Home => self.render_home(window, cx),
+            Screen::Settings { view, .. } => self.render_settings(view.clone(), window, cx),
         };
         div()
             .id("writer")
@@ -3377,11 +3467,6 @@ impl Render for Writer {
             .capture_key_down(cx.listener(|writer, event, window, cx| {
                 writer.key_pressed(event, window, cx);
             }))
-            .flex()
-            .bg(match writing && self.preview.is_none() {
-                true => look::desk(cx),
-                false => cx.theme().background,
-            })
             .text_color(cx.theme().foreground)
             .on_action(cx.listener(Self::new_document))
             .on_action(cx.listener(Self::open_file))
@@ -3406,6 +3491,7 @@ impl Render for Writer {
             .on_action(cx.listener(Self::open_settings))
             .on_action(
                 cx.listener(|writer, _: &CloseTab, window, cx| match writer.screen {
+                    _ if writer.news.is_some() => writer.dismiss_news(cx),
                     Screen::Writing => {
                         let id = writer.document.id.clone();
                         writer.close_tab(&id, window, cx);
@@ -3449,62 +3535,9 @@ impl Render for Writer {
                     cx.quit();
                 }
             }))
-            .children(page)
-            .when(writing && self.sidebar_slide.shown > 0., |row| {
-                row.child(
-                    div()
-                        .relative()
-                        .h_full()
-                        .w(SIDEBAR_WIDTH * self.sidebar_slide.shown)
-                        .opacity(arriving)
-                        .flex_shrink_0()
-                        .overflow_hidden()
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .right_0()
-                                .h_full()
-                                .child(self.render_sidebar(window, cx)),
-                        ),
-                )
-            })
-            .when(writing, |row| {
-                row.child(
-                    div()
-                        .opacity(arriving)
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .flex()
-                        .flex_col()
-                        .child(self.render_header(window, cx))
-                        .when(self.preview.is_none(), |column| {
-                            column.child(self.render_toolbar(cx))
-                        })
-                        .child(
-                            div()
-                                .flex()
-                                .flex_1()
-                                .min_h_0()
-                                .child(
-                                    div()
-                                        .relative()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .h_full()
-                                        .child(mark(&self.places, |places, bounds| {
-                                            places.desk = Some(bounds);
-                                        }))
-                                        .child(content)
-                                        .children(self.render_notice(cx)),
-                                )
-                                .children(self.render_panel(cx)),
-                        ),
-                )
-            })
-            .children(left)
-            .children(flying)
+            .child(screen)
+            .children(leaving)
+            .children(self.news.clone())
     }
 }
 

@@ -92,16 +92,16 @@ impl Settings {
         self.write()
     }
 
-    /// Remembers that `version` runs and returns whether another one did
-    /// before.
-    pub fn is_updated_to(&mut self, version: &str) -> bool {
+    /// Remembers that `version` runs. Returns the one before, if it was
+    /// another, which is empty where it was not remembered yet.
+    pub fn update_to(&mut self, version: &str) -> Option<String> {
         if self.version.as_deref() == Some(version) {
-            return false;
+            return None;
         }
-        self.version = Some(version.into());
+        let before = self.version.replace(version.into());
         // It is told again if this fails, that is all.
         self.write().ok();
-        true
+        Some(before.unwrap_or_default())
     }
 
     pub fn set_window(&mut self, window: [f32; 4]) -> Result<()> {

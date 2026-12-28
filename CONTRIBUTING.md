@@ -21,6 +21,8 @@ Sürümler [SemVer](https://semver.org/lang/tr/) kullanır ve web ile macOS ayn�
 
 Sürüm çıkarmak için numarayı `package.json`, `package-lock.json`, `apps/macos/Cargo.toml` ve `apps/macos/Cargo.lock` dosyalarında değiştirin, `apps/macos/bundle/releases` klasörüne notları ve görseli koyup `apps/macos/src/news.rs` listesine ekleyin. Ardından `v0.4.0` gibi bir etiket gönderin: Release iş akışı uygulamayı derler, imzalar ve yayınlar.
 
+Depo hep bir sonraki sürümün numarasını taşır. Bir sürüm çıkınca numarayı yükseltip `news.rs` listesine tarihi `Hazırlanıyor` olan yeni bir satır açın, her değişikliği notlarına yazın. Yayınlamadan önce tarihi girin; girilmezse yayın durur.
+
 ## Neyin ekleneceğine kim karar veriyor?
 
 Fikirler topluluktan gelir, son kararı projenin sahibi verir. Büyük bir değişikliğe başlamadan önce [Discussions](https://github.com/batikankutluer/mukavva/discussions) bölümünde konuşun, emeğiniz boşa gitmesin. Hataları [Issues](https://github.com/batikankutluer/mukavva/issues) bölümüne yazın.
