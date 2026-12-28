@@ -41,7 +41,7 @@ macro_rules! releases {
 /// The newest first. The next version is here from the start, with
 /// "Hazırlanıyor" for its date until it is published.
 pub const RELEASES: &[Release] =
-    releases!["0.4.0": "Hazırlanıyor", "0.3.1": "28 Aralık 2026", "0.3.0": "28 Aralık 2026"];
+    releases!["0.4.0": "28 Aralık 2026", "0.3.1": "28 Aralık 2026", "0.3.0": "28 Aralık 2026"];
 
 impl Release {
     /// The notes without how to install the app, which is done.
