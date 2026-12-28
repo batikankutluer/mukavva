@@ -19,9 +19,9 @@ Sürümler [SemVer](https://semver.org/lang/tr/) kullanır ve web ile macOS ayn�
 - `feat:` ara sürüm
 - `feat!:` veya `BREAKING CHANGE:` ana sürüm (1.0 öncesinde ara sürüm)
 
-Sürüm çıkarmak için numarayı `package.json`, `package-lock.json`, `apps/macos/Cargo.toml` ve `apps/macos/Cargo.lock` dosyalarında değiştirin, `apps/macos/bundle/releases` klasörüne notları ve görseli koyup `apps/macos/src/news.rs` listesine ekleyin. Ardından `v0.4.0` gibi bir etiket gönderin: Release iş akışı uygulamayı derler, imzalar ve yayınlar.
+Depo hep bir sonraki sürümün numarasını taşır ve her değişiklik o sürümün notlarına (`apps/macos/bundle/releases`) yazılır. Release iş akışı bu sürüm için bir PR açar ve `main` değiştikçe yeniler. **PR birleşince** uygulama derlenir, test edilir, imzalanır ve yayınlanır.
 
-Depo hep bir sonraki sürümün numarasını taşır. Bir sürüm çıkınca numarayı yükseltip `news.rs` listesine tarihi `Hazırlanıyor` olan yeni bir satır açın, her değişikliği notlarına yazın. Yayınlamadan önce tarihi girin; girilmezse yayın durur.
+Sürüm çıktıktan sonra yenisine başlamak için numarayı `package.json`, `package-lock.json`, `apps/macos/Cargo.toml` ve `apps/macos/Cargo.lock` dosyalarında yükseltin, notlarını ve görselini koyun, `apps/macos/src/news.rs` listesine tarihi `Hazırlanıyor` olan bir satır ekleyin.
 
 ## Neyin ekleneceğine kim karar veriyor?
 

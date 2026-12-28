@@ -1,23 +1,66 @@
 name: Release
 
-# Builds, signs and publishes the update for a version tag. Installed apps get
-# it from the release that is marked as the latest one.
+# While the next version is being prepared, this keeps a pull request open that
+# releases it. Merging that pull request builds, signs and publishes the app.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: read
 
-jobs:
-  macos:
-    uses: ./.github/workflows/macos.yml
+concurrency:
+  group: release
 
-  publish:
-    needs: macos
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      state: ${{ steps.plan.outputs.state }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/macos/Cargo.toml | head -1)
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate -q '.[].tag_name' | grep -qx "v$version"; then
+            state=published
+          elif grep -q "\"$version\": \"Hazırlanıyor\"" apps/macos/src/news.rs; then
+            state=preparing
+          else
+            state=approved
+          fi
+          echo "$version is $state"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+
+  propose:
+    needs: plan
+    if: needs.plan.outputs.state == 'preparing'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: apps/macos/bundle/propose.sh "${{ needs.plan.outputs.version }}"
+
+  macos:
+    needs: plan
+    if: needs.plan.outputs.state == 'approved'
+    uses: ./.github/workflows/macos.yml
+
+  publish:
+    needs: [plan, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,9 +76,8 @@ jobs:
         run: |
           mkdir signed
           find build -name Mukavva-macos-arm64.zip -exec cp {} signed/ \;
-          grep -q "^version = \"${GITHUB_REF_NAME#v}\"" apps/macos/Cargo.toml
           node apps/macos/bundle/appcast.mjs signed/Mukavva-macos-arm64.zip \
-            "https://github.com/batikankutluer/mukavva/releases/download/$GITHUB_REF_NAME/Mukavva-macos-arm64.zip" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/Mukavva-macos-arm64.zip" \
             > signed/appcast.xml
       - name: Publish the release
         env:

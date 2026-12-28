@@ -27,4 +27,4 @@ files="https://github.com/$repo/releases/download/v$version"
   cat "$notes"
 } > "$work/notes.md"
 gh release create "v$version" "$work/$name" "$work/appcast.xml" "$work/mukavva-$version.png" \
-  --verify-tag --repo "$repo" --title "Mukavva $version" --notes-file "$work/notes.md"
+  --target "$(git rev-parse HEAD)" --repo "$repo" --title "Mukavva $version" --notes-file "$work/notes.md"
